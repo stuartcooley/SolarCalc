@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SolarCalc — Solar & Battery ROI Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --sun: #F5A623;
+    --sun-bright: #FFD166;
+    --sky: #0D1B2A;
+    --sky-mid: #132237;
+    --sky-panel: #1A2E45;
+    --sky-border: #243C57;
+    --leaf: #06D6A0;
+    --leaf-dim: #059973;
+    --alert: #EF476F;
+    --text: #E8F4FD;
+    --text-dim: #8AAFC8;
+    --text-faint: #4A6A85;
+    --mono: 'DM Mono', monospace;
+    --display: 'Syne', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--sky);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* HEADER */
+  header {
+    background: linear-gradient(135deg, #0a1520 0%, #132237 60%, #1a2e45 100%);
+    border-bottom: 1px solid var(--sky-border);
+    padding: 28px 40px 20px;
+    display: flex;
+    align-items: flex-end;
+    gap: 32px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo {
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 26px;
+    letter-spacing: -0.5px;
+    color: var(--sun);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .logo-sun {
+    width: 32px; height: 32px;
+    background: conic-gradient(var(--sun) 0%, var(--sun-bright) 50%, var(--sun) 100%);
+    border-radius: 50%;
+    box-shadow: 0 0 20px rgba(245,166,35,0.5);
+    animation: pulse-sun 3s ease-in-out infinite;
+  }
+  @keyframes pulse-sun {
+    0%, 100% { box-shadow: 0 0 20px rgba(245,166,35,0.5); }
+    50% { box-shadow: 0 0 35px rgba(245,166,35,0.8); }
+  }
+  .logo-sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 300;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-left: 2px;
+  }
+  .nem-toggle {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+  }
+  .toggle-wrap {
+    display: flex;
+    border: 1px solid var(--sky-border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .toggle-btn {
+    padding: 6px 14px;
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 11px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+  }
+  .toggle-btn.active {
+    background: var(--sun);
+    color: var(--sky);
+    font-weight: 500;
+  }
+
+  /* LAYOUT */
+  .main {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 0;
+    min-height: calc(100vh - 80px);
+  }
+
+  /* INPUTS PANEL */
+  .inputs-panel {
+    background: var(--sky-mid);
+    border-right: 1px solid var(--sky-border);
+    padding: 24px;
+    overflow-y: auto;
+    max-height: calc(100vh - 80px);
+    position: sticky;
+    top: 80px;
+  }
+
+  .section-title {
+    font-family: var(--display);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--sun);
+    margin-bottom: 14px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--sky-border);
+  }
+
+  .input-group {
+    margin-bottom: 20px;
+  }
+
+  label {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 5px;
+  }
+
+  input[type="number"], input[type="text"], select {
+    width: 100%;
+    background: var(--sky);
+    border: 1px solid var(--sky-border);
+    border-radius: 3px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 8px 10px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus, select:focus {
+    border-color: var(--sun);
+  }
+  input::placeholder { color: var(--text-faint); }
+
+  .input-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .monthly-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .month-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .month-label {
+    font-size: 9px;
+    letter-spacing: 1px;
+    color: var(--text-faint);
+    text-align: center;
+  }
+  .month-cell input {
+    padding: 5px 4px;
+    font-size: 11px;
+    text-align: center;
+  }
+  .month-sub {
+    font-size: 9px;
+    color: var(--text-faint);
+    text-align: center;
+  }
+
+  .calc-btn {
+    width: 100%;
+    padding: 14px;
+    background: linear-gradient(135deg, var(--sun), var(--sun-bright));
+    border: none;
+    border-radius: 4px;
+    color: var(--sky);
+    font-family: var(--display);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 6px;
+  }
+  .calc-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(245,166,35,0.4);
+  }
+
+  .sample-btn {
+    width: 100%;
+    padding: 8px;
+    background: transparent;
+    border: 1px solid var(--sky-border);
+    border-radius: 3px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: 16px;
+    letter-spacing: 1px;
+  }
+  .sample-btn:hover {
+    border-color: var(--sun);
+    color: var(--sun);
+  }
+
+  /* RESULTS PANEL */
+  .results-panel {
+    padding: 28px 32px;
+    overflow-y: auto;
+  }
+
+  /* KPI CARDS */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+  .kpi-card {
+    background: var(--sky-panel);
+    border: 1px solid var(--sky-border);
+    border-radius: 6px;
+    padding: 16px 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .kpi-card.green::before { background: var(--leaf); }
+  .kpi-card.sun::before { background: var(--sun); }
+  .kpi-card.alert::before { background: var(--alert); }
+  .kpi-card.blue::before { background: #4FC3F7; }
+
+  .kpi-label {
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 8px;
+  }
+  .kpi-val {
+    font-family: var(--display);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1;
+  }
+  .kpi-card.green .kpi-val { color: var(--leaf); }
+  .kpi-card.sun .kpi-val { color: var(--sun); }
+  .kpi-card.blue .kpi-val { color: #4FC3F7; }
+  .kpi-sub {
+    font-size: 10px;
+    color: var(--text-faint);
+    margin-top: 4px;
+  }
+
+  /* TABS */
+  .tabs {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid var(--sky-border);
+    margin-bottom: 24px;
+  }
+  .tab {
+    padding: 10px 20px;
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: all 0.2s;
+  }
+  .tab.active {
+    color: var(--sun);
+    border-bottom-color: var(--sun);
+  }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* CHARTS */
+  .chart-box {
+    background: var(--sky-panel);
+    border: 1px solid var(--sky-border);
+    border-radius: 6px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .chart-title {
+    font-family: var(--display);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 16px;
+  }
+  canvas { max-width: 100%; }
+
+  .chart-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  /* TABLE */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .data-table th {
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--sky-border);
+  }
+  .data-table td {
+    padding: 7px 10px;
+    border-bottom: 1px solid rgba(36,60,87,0.5);
+    color: var(--text-dim);
+    font-size: 11px;
+  }
+  .data-table tr.breakeven td {
+    background: rgba(6,214,160,0.08);
+    color: var(--leaf);
+  }
+  .data-table td.pos { color: var(--leaf); }
+  .data-table td.neg { color: var(--alert); }
+
+  /* ASSUMPTIONS */
+  .assumptions-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  .assumption-block {
+    background: var(--sky-panel);
+    border: 1px solid var(--sky-border);
+    border-radius: 6px;
+    padding: 16px;
+  }
+  .assumption-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(36,60,87,0.4);
+    font-size: 11px;
+  }
+  .assumption-row:last-child { border-bottom: none; }
+  .assumption-key { color: var(--text-faint); }
+  .assumption-val { color: var(--sun); font-weight: 500; }
+
+  .placeholder {
+    text-align: center;
+    padding: 80px 20px;
+    color: var(--text-faint);
+  }
+  .placeholder-icon { font-size: 48px; margin-bottom: 12px; }
+  .placeholder-text { font-family: var(--display); font-size: 16px; color: var(--text-dim); margin-bottom: 8px; }
+  .placeholder-sub { font-size: 11px; letter-spacing: 1px; }
+
+  .spacer { height: 8px; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--sky); }
+  ::-webkit-scrollbar-thumb { background: var(--sky-border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">
+      <div class="logo-sun"></div>
+      SolarCalc
+    </div>
+    <div class="logo-sub">Residential Solar & Battery ROI Analyzer</div>
+  </div>
+  <div class="nem-toggle">
+    <span>NEM Mode:</span>
+    <div class="toggle-wrap">
+      <button class="toggle-btn active" id="nem2btn" onclick="setNEM(2)">NEM 2.0</button>
+      <button class="toggle-btn" id="nem3btn" onclick="setNEM(3)">NEM 3.0</button>
+    </div>
+  </div>
+</header>
+
+<div class="main">
+  <!-- INPUTS -->
+  <div class="inputs-panel">
+    <button class="sample-btn" onclick="loadSample()">⚡ Load Sample LADWP Bill Data</button>
+
+    <div class="section-title">Monthly Usage (kWh)</div>
+    <div style="font-size:10px; color:var(--text-faint); margin-bottom:10px; letter-spacing:0.5px;">Enter up to 20 months — Delivered (from grid) / Received (to grid)</div>
+    <div class="monthly-grid" id="monthlyGrid"></div>
+
+    <div class="spacer"></div>
+    <div class="spacer"></div>
+
+    <div class="section-title">Existing System</div>
+    <div class="input-row">
+      <div class="input-group">
+        <label>Existing Array (kW)</label>
+        <input type="number" id="existingKW" value="4" step="0.1" min="0">
+      </div>
+      <div class="input-group">
+        <label>Existing Battery (kWh)</label>
+        <input type="number" id="existingBattery" value="0" step="0.5" min="0">
+      </div>
+    </div>
+
+    <div class="section-title">Proposed Additions</div>
+    <div class="input-row">
+      <div class="input-group">
+        <label>Add Solar (kW)</label>
+        <input type="number" id="addedKW" value="2" step="0.1" min="0">
+      </div>
+      <div class="input-group">
+        <label>Add Battery (kWh)</label>
+        <input type="number" id="addedBattery" value="13.5" step="0.5" min="0">
+      </div>
+    </div>
+    <div class="input-group">
+      <label>Total Installed Cost ($)</label>
+      <input type="number" id="systemCost" value="18000" step="500" min="0">
+    </div>
+    <div class="input-group">
+      <label>Battery Alone Cost ($)</label>
+      <input type="number" id="batteryCost" value="10000" step="500" min="0">
+    </div>
+
+    <div class="section-title">Financial Parameters</div>
+    <div class="input-row">
+      <div class="input-group">
+        <label>Utility Rate ($/kWh)</label>
+        <input type="number" id="utilityRate" value="0.2835" step="0.001" min="0">
+      </div>
+      <div class="input-group">
+        <label>Rate Escalation (%/yr)</label>
+        <input type="number" id="rateEscalation" value="3.5" step="0.1" min="0">
+      </div>
+    </div>
+    <div class="input-row">
+      <div class="input-group">
+        <label>Discount Rate (%/yr)</label>
+        <input type="number" id="discountRate" value="4" step="0.1">
+      </div>
+      <div class="input-group">
+        <label>Project Life (years)</label>
+        <input type="number" id="projectLife" value="25" step="1" min="5" max="40">
+      </div>
+    </div>
+
+    <div class="section-title">Location & System</div>
+    <div class="input-row">
+      <div class="input-group">
+        <label>ZIP Code</label>
+        <input type="text" id="zipCode" value="90066" placeholder="90066">
+      </div>
+      <div class="input-group">
+        <label>Peak Sun Hrs/Day</label>
+        <input type="number" id="peakSun" value="5.5" step="0.1" min="1" max="8">
+      </div>
+    </div>
+    <div class="input-row">
+      <div class="input-group">
+        <label>Panel Efficiency (%)</label>
+        <input type="number" id="panelEff" value="80" step="1" min="50" max="100">
+      </div>
+      <div class="input-group">
+        <label>Annual Degradation (%)</label>
+        <input type="number" id="degradation" value="0.5" step="0.1" min="0" max="2">
+      </div>
+    </div>
+    <div class="input-row">
+      <div class="input-group">
+        <label>O&M Cost ($/yr)</label>
+        <input type="number" id="omCost" value="200" step="50" min="0">
+      </div>
+      <div class="input-group">
+        <label>Federal ITC (%)</label>
+        <input type="number" id="itcPct" value="30" step="1" min="0" max="100">
+      </div>
+    </div>
+
+    <button class="calc-btn" onclick="calculate()">▶ Run Analysis</button>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="results-panel" id="resultsPanel">
+    <div class="placeholder" id="placeholder">
+      <div class="placeholder-icon">☀️</div>
+      <div class="placeholder-text">Enter your system parameters</div>
+      <div class="placeholder-sub">Click "Load Sample" or enter custom data, then run the analysis</div>
+    </div>
+
+    <div id="resultsContent" style="display:none">
+      <!-- KPIs -->
+      <div class="kpi-grid">
+        <div class="kpi-card sun">
+          <div class="kpi-label">Net System Cost</div>
+          <div class="kpi-val" id="kpi-cost">—</div>
+          <div class="kpi-sub" id="kpi-cost-sub">after ITC credit</div>
+        </div>
+        <div class="kpi-card green">
+          <div class="kpi-label">Year 1 Savings</div>
+          <div class="kpi-val" id="kpi-savings">—</div>
+          <div class="kpi-sub" id="kpi-savings-sub">annual net savings</div>
+        </div>
+        <div class="kpi-card blue">
+          <div class="kpi-label">Simple Payback</div>
+          <div class="kpi-val" id="kpi-payback">—</div>
+          <div class="kpi-sub">years to break even</div>
+        </div>
+        <div class="kpi-card green">
+          <div class="kpi-label">25-yr NPV</div>
+          <div class="kpi-val" id="kpi-npv">—</div>
+          <div class="kpi-sub">net present value</div>
+        </div>
+        <div class="kpi-card sun">
+          <div class="kpi-label">ROI</div>
+          <div class="kpi-val" id="kpi-roi">—</div>
+          <div class="kpi-sub">over project life</div>
+        </div>
+        <div class="kpi-card blue">
+          <div class="kpi-label">Avg Utility Rate</div>
+          <div class="kpi-val" id="kpi-utility">—</div>
+          <div class="kpi-sub">blended $/kWh</div>
+        </div>
+        <div class="kpi-card green">
+          <div class="kpi-label">LCOE (New System)</div>
+          <div class="kpi-val" id="kpi-lcoe">—</div>
+          <div class="kpi-sub">levelized cost/kWh</div>
+        </div>
+        <div class="kpi-card sun">
+          <div class="kpi-label">Added Production</div>
+          <div class="kpi-val" id="kpi-prod">—</div>
+          <div class="kpi-sub">kWh/yr from new solar</div>
+        </div>
+      </div>
+
+      <!-- TABS -->
+      <div class="tabs">
+        <button class="tab active" onclick="showTab('charts')">Charts</button>
+        <button class="tab" onclick="showTab('cashflow')">Cash Flow Table</button>
+        <button class="tab" onclick="showTab('assumptions')">Assumptions</button>
+      </div>
+
+      <!-- CHARTS TAB -->
+      <div class="tab-content active" id="tab-charts">
+        <div class="chart-box">
+          <div class="chart-title">Cumulative NPV — Breakeven Analysis</div>
+          <canvas id="chartNPV" height="240"></canvas>
+        </div>
+        <div class="chart-row">
+          <div class="chart-box">
+            <div class="chart-title">Annual Cash Flows</div>
+            <canvas id="chartCash" height="220"></canvas>
+          </div>
+          <div class="chart-box">
+            <div class="chart-title">Utility Rate vs. LCOE</div>
+            <canvas id="chartLCOE" height="220"></canvas>
+          </div>
+        </div>
+        <div class="chart-box">
+          <div class="chart-title">Monthly Usage Profile (kWh)</div>
+          <canvas id="chartMonthly" height="180"></canvas>
+        </div>
+      </div>
+
+      <!-- CASH FLOW TAB -->
+      <div class="tab-content" id="tab-cashflow">
+        <div class="chart-box" style="overflow-x:auto">
+          <table class="data-table" id="cashflowTable">
+            <thead>
+              <tr>
+                <th>Year</th>
+                <th>Gross Savings</th>
+                <th>O&M Cost</th>
+                <th>Net Cash Flow</th>
+                <th>Disc. Cash Flow</th>
+                <th>Cumulative NPV</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="cashflowBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ASSUMPTIONS TAB -->
+      <div class="tab-content" id="tab-assumptions">
+        <div class="assumptions-grid" id="assumptionsGrid"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---- BUILD MONTHLY INPUTS ----
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec',
+                 'Jan*','Feb*','Mar*','Apr*','May*','Jun*','Jul*','Aug*'];
+
+function buildGrid() {
+  const grid = document.getElementById('monthlyGrid');
+  grid.innerHTML = '';
+  for (let i = 0; i < 20; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'month-cell';
+    cell.innerHTML = `
+      <div class="month-label">${MONTHS[i]}</div>
+      <input type="number" id="del${i}" placeholder="Del" min="0" step="1">
+      <input type="number" id="rec${i}" placeholder="Rec" min="0" step="1">
+      <div class="month-sub">del/rec</div>`;
+    grid.appendChild(cell);
+  }
+}
+buildGrid();
+
+// ---- SAMPLE DATA (LADWP Jan 2026 + estimated) ----
+function loadSample() {
+  const delivered = [926, 850, 720, 580, 520, 610, 780, 920, 880, 760, 640, 510];
+  const received  = [195, 170, 210, 260, 300, 340, 310, 270, 240, 220, 180, 160];
+  for (let i = 0; i < 12; i++) {
+    document.getElementById(`del${i}`).value = delivered[i];
+    document.getElementById(`rec${i}`).value = received[i];
+  }
+  document.getElementById('existingKW').value = 4;
+  document.getElementById('addedKW').value = 2;
+  document.getElementById('addedBattery').value = 13.5;
+  document.getElementById('batteryCost').value = 10000;
+  document.getElementById('systemCost').value = 18000;
+  document.getElementById('zipCode').value = '90066';
+  document.getElementById('utilityRate').value = 0.2835;
+  document.getElementById('discountRate').value = 4;
+  document.getElementById('rateEscalation').value = 3.5;
+  document.getElementById('projectLife').value = 25;
+  document.getElementById('peakSun').value = 5.5;
+}
+
+// ---- NEM MODE ----
+let nemMode = 2;
+function setNEM(v) {
+  nemMode = v;
+  document.getElementById('nem2btn').className = 'toggle-btn' + (v === 2 ? ' active' : '');
+  document.getElementById('nem3btn').className = 'toggle-btn' + (v === 3 ? ' active' : '');
+  if (document.getElementById('resultsContent').style.display !== 'none') calculate();
+}
+
+// ---- TABS ----
+function showTab(name) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ---- CHART INSTANCES ----
+let charts = {};
+function destroyChart(id) {
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+// ---- CALCULATE ----
+function calculate() {
+  // --- collect monthly data ---
+  let deliveredArr = [], receivedArr = [], validMonths = 0;
+  for (let i = 0; i < 20; i++) {
+    const d = parseFloat(document.getElementById(`del${i}`).value);
+    const r = parseFloat(document.getElementById(`rec${i}`).value);
+    if (!isNaN(d) && d > 0) { deliveredArr.push(d); receivedArr.push(isNaN(r) ? 0 : r); validMonths++; }
+    else { deliveredArr.push(0); receivedArr.push(0); }
+  }
+
+  // Scale to annual if < 12 months
+  const totalDel = deliveredArr.reduce((a,b) => a+b, 0);
+  const totalRec = receivedArr.reduce((a,b) => a+b, 0);
+  const scale = validMonths > 0 ? 12 / Math.min(validMonths, 12) : 1;
+  const annualDel = totalDel * scale;
+  const annualRec = totalRec * scale;
+
+  // --- system params ---
+  const addedKW     = parseFloat(document.getElementById('addedKW').value) || 0;
+  const addedBattery= parseFloat(document.getElementById('addedBattery').value) || 0;
+  const systemCost  = parseFloat(document.getElementById('systemCost').value) || 0;
+  const batteryCost = parseFloat(document.getElementById('batteryCost').value) || 0;
+  const utilityRate = parseFloat(document.getElementById('utilityRate').value) || 0.28;
+  const rateEsc     = parseFloat(document.getElementById('rateEscalation').value) / 100 || 0.035;
+  const discRate    = parseFloat(document.getElementById('discountRate').value) / 100 || 0.04;
+  const projectLife = parseInt(document.getElementById('projectLife').value) || 25;
+  const peakSun     = parseFloat(document.getElementById('peakSun').value) || 5.5;
+  const panelEff    = parseFloat(document.getElementById('panelEff').value) / 100 || 0.8;
+  const degradation = parseFloat(document.getElementById('degradation').value) / 100 || 0.005;
+  const omCost      = parseFloat(document.getElementById('omCost').value) || 200;
+  const itcPct      = parseFloat(document.getElementById('itcPct').value) / 100 || 0.30;
+  const zipCode     = document.getElementById('zipCode').value || '90066';
+
+  // --- ITC ---
+  const itcCredit = systemCost * itcPct;
+  const netCost   = systemCost - itcCredit;
+
+  // --- Added production ---
+  const addedProdBase = addedKW * peakSun * 365 * panelEff; // kWh/yr
+
+  // --- NEM export rate ---
+  const exportRate = nemMode === 2 ? utilityRate : utilityRate * 0.175; // NEM3 ≈ 17.5% of retail
+
+  // --- Battery arbitrage ---
+  const batArbitrage = addedBattery > 0
+    ? addedBattery * 0.8 * (utilityRate * 0.4) * 300  // 80% DoD, peak-off spread, ~300 cycles
+    : 0;
+
+  // --- LCOE calculation ---
+  let totalDiscProd = 0;
+  for (let y = 1; y <= projectLife; y++) {
+    const prod = addedProdBase * Math.pow(1 - degradation, y - 1);
+    totalDiscProd += prod / Math.pow(1 + discRate, y);
+  }
+  const lcoe = totalDiscProd > 0 ? netCost / totalDiscProd : 0;
+
+  // --- Year-by-year cash flows ---
+  const years = [];
+  let cumulativeNPV = -netCost;
+  let simpleBreakEven = null, discBreakEven = null;
+  let totalSavings = 0;
+
+  const tableBody = document.getElementById('cashflowBody');
+  tableBody.innerHTML = '';
+
+  for (let y = 1; y <= projectLife; y++) {
+    const rate_y = utilityRate * Math.pow(1 + rateEsc, y - 1);
+    const prod_y = addedProdBase * Math.pow(1 - degradation, y - 1);
+
+    // Self-consumed vs exported (assume 60% self-consumed for NEM3, 40% for NEM2)
+    const selfConsumeRatio = nemMode === 3 ? 0.60 : 0.40;
+    const selfConsumed = prod_y * selfConsumeRatio;
+    const exported     = prod_y * (1 - selfConsumeRatio);
+
+    const grossSavings = selfConsumed * rate_y + exported * exportRate + batArbitrage * Math.pow(1 + rateEsc/2, y-1);
+    const netCF = grossSavings - omCost;
+    const discCF = netCF / Math.pow(1 + discRate, y);
+    cumulativeNPV += discCF;
+    totalSavings += netCF;
+
+    if (!simpleBreakEven) {
+      let simpleSum = 0;
+      for (let j = 1; j <= y; j++) {
+        const r = utilityRate * Math.pow(1 + rateEsc, j-1);
+        const p = addedProdBase * Math.pow(1 - degradation, j-1);
+        const sc = p * (nemMode === 3 ? 0.60 : 0.40);
+        const ex = p * (1 - (nemMode === 3 ? 0.60 : 0.40));
+        simpleSum += sc * r + ex * exportRate + batArbitrage * Math.pow(1 + rateEsc/2, j-1) - omCost;
+      }
+      if (simpleSum >= netCost) simpleBreakEven = y;
+    }
+    if (cumulativeNPV >= 0 && !discBreakEven) discBreakEven = y;
+
+    years.push({ y, grossSavings, netCF, discCF, cumulativeNPV });
+
+    const row = document.createElement('tr');
+    if (cumulativeNPV >= 0 && (y === discBreakEven)) row.className = 'breakeven';
+    row.innerHTML = `
+      <td>Year ${y}</td>
+      <td>$${grossSavings.toFixed(0)}</td>
+      <td class="neg">-$${omCost.toFixed(0)}</td>
+      <td class="${netCF >= 0 ? 'pos' : 'neg'}">$${netCF.toFixed(0)}</td>
+      <td class="${discCF >= 0 ? 'pos' : 'neg'}">$${discCF.toFixed(0)}</td>
+      <td class="${cumulativeNPV >= 0 ? 'pos' : 'neg'}">$${cumulativeNPV.toFixed(0)}</td>
+      <td>${cumulativeNPV >= 0 ? '✓ Positive' : '—'}</td>`;
+    tableBody.appendChild(row);
+  }
+
+  const roi = netCost > 0 ? ((totalSavings - netCost) / netCost * 100) : 0;
+  const year1Savings = years[0]?.grossSavings || 0;
+
+  // ---- KPIs ----
+  document.getElementById('kpi-cost').textContent = '$' + netCost.toLocaleString(undefined, {maximumFractionDigits: 0});
+  document.getElementById('kpi-cost-sub').textContent = `$${systemCost.toLocaleString()} − $${itcCredit.toFixed(0)} ITC`;
+  document.getElementById('kpi-savings').textContent = '$' + year1Savings.toFixed(0);
+  document.getElementById('kpi-savings-sub').textContent = 'Year 1 gross savings';
+  document.getElementById('kpi-payback').textContent = simpleBreakEven ? simpleBreakEven + ' yrs' : '>25 yrs';
+  document.getElementById('kpi-npv').textContent = '$' + (years[years.length-1]?.cumulativeNPV || 0).toFixed(0);
+  document.getElementById('kpi-roi').textContent = roi.toFixed(1) + '%';
+  document.getElementById('kpi-utility').textContent = '$' + utilityRate.toFixed(4);
+  document.getElementById('kpi-lcoe').textContent = '$' + lcoe.toFixed(4);
+  document.getElementById('kpi-prod').textContent = addedProdBase.toFixed(0);
+
+  // ---- CHARTS ----
+  const yLabels = years.map(y => 'Yr ' + y.y);
+  const cNPVs   = years.map(y => y.cumulativeNPV);
+
+  // NPV Breakeven Chart
+  destroyChart('NPV');
+  const ctx1 = document.getElementById('chartNPV').getContext('2d');
+  charts['NPV'] = new Chart(ctx1, {
+    type: 'line',
+    data: {
+      labels: yLabels,
+      datasets: [{
+        label: 'Cumulative NPV ($)',
+        data: cNPVs,
+        borderColor: ctx => {
+          const g = ctx.chart.ctx.createLinearGradient(0,0,ctx.chart.width,0);
+          g.addColorStop(0,'#EF476F'); g.addColorStop(0.5,'#F5A623'); g.addColorStop(1,'#06D6A0');
+          return g;
+        },
+        borderWidth: 2.5,
+        pointRadius: 0,
+        fill: true,
+        backgroundColor: 'rgba(6,214,160,0.06)',
+        tension: 0.4
+      }]
+    },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        annotation: {},
+        tooltip: {
+          backgroundColor: '#1A2E45',
+          titleColor: '#8AAFC8',
+          bodyColor: '#E8F4FD',
+          callbacks: {
+            label: ctx => ' NPV: $' + ctx.raw.toFixed(0)
+          }
+        }
+      },
+      scales: {
+        x: { grid: { color: 'rgba(36,60,87,0.5)' }, ticks: { color: '#4A6A85', font: { family: "'DM Mono'" } } },
+        y: {
+          grid: { color: 'rgba(36,60,87,0.5)' },
+          ticks: { color: '#4A6A85', font: { family: "'DM Mono'" },
+            callback: v => '$' + (v/1000).toFixed(0) + 'k' }
+        }
+      }
+    }
+  });
+
+  // Cash Flow Chart
+  destroyChart('CASH');
+  const ctx2 = document.getElementById('chartCash').getContext('2d');
+  charts['CASH'] = new Chart(ctx2, {
+    type: 'bar',
+    data: {
+      labels: yLabels,
+      datasets: [
+        { label: 'Gross Savings', data: years.map(y=>y.grossSavings), backgroundColor: 'rgba(6,214,160,0.6)', borderColor: '#06D6A0', borderWidth: 1 },
+        { label: 'O&M Cost', data: years.map(()=>-omCost), backgroundColor: 'rgba(239,71,111,0.5)', borderColor: '#EF476F', borderWidth: 1 },
+        { label: 'Disc. Net CF', data: years.map(y=>y.discCF), type: 'line', borderColor: '#F5A623', borderWidth: 1.5, pointRadius: 0, tension: 0.4, yAxisID: 'y' }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { labels: { color: '#8AAFC8', font: { family: "'DM Mono'", size: 10 } } },
+        tooltip: { backgroundColor: '#1A2E45', titleColor: '#8AAFC8', bodyColor: '#E8F4FD' } },
+      scales: {
+        x: { stacked: true, grid: { color: 'rgba(36,60,87,0.5)' }, ticks: { color: '#4A6A85', font: { family: "'DM Mono'" } } },
+        y: { stacked: false, grid: { color: 'rgba(36,60,87,0.5)' }, ticks: { color: '#4A6A85', font: { family: "'DM Mono'" }, callback: v => '$'+v } }
+      }
+    }
+  });
+
+  // LCOE vs Utility Rate Chart
+  destroyChart('LCOE');
+  const ctx3 = document.getElementById('chartLCOE').getContext('2d');
+  const utilRates = years.map((_, i) => utilityRate * Math.pow(1 + rateEsc, i));
+  const lcoeFlat  = years.map(() => lcoe);
+  charts['LCOE'] = new Chart(ctx3, {
+    type: 'line',
+    data: {
+      labels: yLabels,
+      datasets: [
+        { label: 'Utility Rate', data: utilRates, borderColor: '#EF476F', borderWidth: 2, pointRadius: 0, tension: 0.4 },
+        { label: 'LCOE (new system)', data: lcoeFlat, borderColor: '#06D6A0', borderWidth: 2, pointRadius: 0, borderDash: [5,3] }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { labels: { color: '#8AAFC8', font: { family: "'DM Mono'", size: 10 } } },
+        tooltip: { backgroundColor: '#1A2E45', titleColor: '#8AAFC8', bodyColor: '#E8F4FD',
+          callbacks: { label: ctx => ' $' + ctx.raw.toFixed(4) + '/kWh' } } },
+      scales: {
+        x: { grid: { color: 'rgba(36,60,87,0.5)' }, ticks: { color: '#4A6A85', font: { family: "'DM Mono'" } } },
+        y: { grid: { color: 'rgba(36,60,87,0.5)' }, ticks: { color: '#4A6A85', font: { family: "'DM Mono'" }, callback: v => '$'+v.toFixed(3) } }
+      }
+    }
+  });
+
+  // Monthly Usage Chart
+  destroyChart('MONTHLY');
+  const validDel = deliveredArr.filter((v,i) => v > 0 || receivedArr[i] > 0);
+  const validRec = receivedArr.filter((v,i) => deliveredArr[i] > 0 || v > 0);
+  const validLabels = MONTHS.filter((_, i) => deliveredArr[i] > 0 || receivedArr[i] > 0);
+
+  if (validLabels.length > 0) {
+    const ctx4 = document.getElementById('chartMonthly').getContext('2d');
+    charts['MONTHLY'] = new Chart(ctx4, {
+      type: 'bar',
+      data: {
+        labels: validLabels,
+        datasets: [
+          { label: 'Delivered (from grid)', data: validDel, backgroundColor: 'rgba(239,71,111,0.6)', borderColor: '#EF476F', borderWidth: 1 },
+          { label: 'Received (to grid)', data: validRec, backgroundColor: 'rgba(6,214,160,0.6)', borderColor: '#06D6A0', borderWidth: 1 }
+        ]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { labels: { color: '#8AAFC8', font: { family: "'DM Mono'", size: 10 } } },
+          tooltip: { backgroundColor: '#1A2E45', titleColor: '#8AAFC8', bodyColor: '#E8F4FD' } },
+        scales: {
+          x: { grid: { color: 'rgba(36,60,87,0.5)' }, ticks: { color: '#4A6A85', font: { family: "'DM Mono'" } } },
+          y: { grid: { color: 'rgba(36,60,87,0.5)' }, ticks: { color: '#4A6A85', font: { family: "'DM Mono'" }, callback: v => v + ' kWh' } }
+        }
+      }
+    });
+  }
+
+  // ---- ASSUMPTIONS ----
+  const ag = document.getElementById('assumptionsGrid');
+  ag.innerHTML = '';
+  const blocks = [
+    { title: 'System', rows: [
+      ['Existing Array', document.getElementById('existingKW').value + ' kW'],
+      ['Added Solar', addedKW + ' kW'],
+      ['Added Battery', addedBattery + ' kWh'],
+      ['Total Installed Cost', '$' + systemCost.toLocaleString()],
+      ['ITC Credit ('+itcPct*100+'%)', '$' + itcCredit.toFixed(0)],
+      ['Net Cost After ITC', '$' + netCost.toFixed(0)],
+    ]},
+    { title: 'Production', rows: [
+      ['Peak Sun Hours', peakSun + ' hrs/day'],
+      ['Panel Efficiency', (panelEff*100).toFixed(0) + '%'],
+      ['Annual Degradation', (degradation*100).toFixed(1) + '%/yr'],
+      ['Added Production Yr1', addedProdBase.toFixed(0) + ' kWh/yr'],
+      ['NEM Mode', 'NEM ' + nemMode + '.0'],
+      ['Export Rate', '$' + exportRate.toFixed(4) + '/kWh'],
+    ]},
+    { title: 'Financial', rows: [
+      ['Utility Rate Yr1', '$' + utilityRate.toFixed(4) + '/kWh'],
+      ['Rate Escalation', (rateEsc*100).toFixed(1) + '%/yr'],
+      ['Discount Rate', (discRate*100).toFixed(1) + '%/yr'],
+      ['O&M Cost', '$' + omCost + '/yr'],
+      ['Project Life', projectLife + ' years'],
+      ['Location (ZIP)', zipCode],
+    ]},
+    { title: 'Results', rows: [
+      ['Year 1 Savings', '$' + year1Savings.toFixed(0)],
+      ['Simple Payback', (simpleBreakEven || '>25') + ' yrs'],
+      ['Discounted Payback', (discBreakEven || '>25') + ' yrs'],
+      ['25-yr NPV', '$' + (years[years.length-1]?.cumulativeNPV||0).toFixed(0)],
+      ['ROI', roi.toFixed(1) + '%'],
+      ['LCOE', '$' + lcoe.toFixed(4) + '/kWh'],
+    ]},
+  ];
+
+  blocks.forEach(block => {
+    const div = document.createElement('div');
+    div.className = 'assumption-block';
+    div.innerHTML = '<div class="section-title" style="margin-bottom:10px">' + block.title + '</div>' +
+      block.rows.map(([k,v]) => `<div class="assumption-row"><span class="assumption-key">${k}</span><span class="assumption-val">${v}</span></div>`).join('');
+    ag.appendChild(div);
+  });
+
+  // Show results
+  document.getElementById('placeholder').style.display = 'none';
+  document.getElementById('resultsContent').style.display = 'block';
+}
+</script>
+</body>
+</html>
